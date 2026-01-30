@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="de" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Finanzplaner Pro V20.1</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#10b981',
+                        danger: '#ef4444',
+                        darkbg: '#1f2937',
+                        darkcard: '#374151'
+                    },
+                    screens: {
+                        'xs': '475px',
+                        '3xl': '1600px',
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.3s ease-in-out',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { 
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dark ::-webkit-scrollbar-thumb { background: #4b5563; }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: white; color: black; padding: 0; }
+            .print-container { padding: 0; margin: 0; width: 100%; box-shadow: none; border: none; }
+            .card { border: 1px solid #eee; box-shadow: none; break-inside: avoid; page-break-inside: avoid; background-color: white !important; }
+            input, textarea { border: none !important; background: transparent !important; padding: 0 !important; resize: none; }
+            ::placeholder { color: transparent; }
+            .collapsible-content { display: block !important; }
+            .fa-chevron-down { transform: rotate(0deg) !important; }
+            .add-btn-container { display: none !important; }
+        }
+        
+        .tab-btn { position: relative; transition: all 0.2s ease; }
+        .tab-btn.active { color: #2563eb; font-weight: 600; background-color: rgba(59, 130, 246, 0.08); border-radius: 8px; }
+        .dark .tab-btn.active { color: #60a5fa; background-color: rgba(96, 165, 250, 0.15); }
+
+        input[type="text"], input[type="number"], textarea { font-size: 16px !important; }
+
+        #deleteModal { transition: opacity 0.2s ease-in-out; }
+        #deleteModal.hidden { pointer-events: none; opacity: 0; }
+        #deleteModal:not(.hidden) { pointer-events: auto; opacity: 1; }
+        
+        /* Custom Scrollbar for Search Results */
+        #searchResults::-webkit-scrollbar { width: 4px; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-200 min-h-screen flex flex-col selection:bg-blue-100 dark:selection:bg-blue-900" onclick="closeSearch(event)">
+
+    <nav class="bg-white/90 dark:bg-gray-800/90 backdrop-blur-md shadow-sm border-b dark:border-gray-700 sticky top-0 z-40 no-print">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+            
+            <div class="flex items-center gap-3 flex-shrink-0">
+                <div class="w-10 h-10 bg-blue-50 dark:bg-blue-900/30 rounded-xl flex items-center justify-center text-blue-600 dark:text-blue-400">
+                    <i class="fas fa-wallet text-xl"></i>
+                </div>
+                <h1 class="text-lg md:text-xl font-bold tracking-tight leading-tight hidden xs:block">FinanzTracker <span class="text-blue-500">Pro</span></h1>
+            </div>
+            
+            <div class="flex-1 max-w-md mx-2 relative group z-50">
+                <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition"><i class="fas fa-search"></i></span>
+                    <input type="text" id="searchInput" onkeyup="performSearch(this.value)" onfocus="performSearch(this.value)" class="w-full pl-10 pr-4 py-2.5 bg-gray-100 dark:bg-gray-700/50 border-none rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-800 outline-none transition placeholder-gray-500" placeholder="Suche (z.B. Miete, Rewe)..." autocomplete="off">
+                    <button onclick="clearSearch()" id="searchClearBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><i class="fas fa-times-circle"></i></button>
+                </div>
+                
+                <div id="searchResults" class="hidden absolute top-full left-0 right-0 mt-2 bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-100 dark:border-gray-700 max-h-80 overflow-y-auto overflow-x-hidden">
+                   </div>
+            </div>
+
+            <div class="flex items-center gap-2 md:gap-3 flex-shrink-0">
+                <button onclick="toggleDarkMode()" class="w-10 h-10 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition flex items-center justify-center text-gray-500 dark:text-gray-400">
+                    <i class="fas fa-moon dark:hidden"></i>
+                    <i class="fas fa-sun hidden dark:block text-yellow-400"></i>
+                </button>
+               
+                <div class="h-6 w-px bg-gray-200 dark:bg-gray-700 mx-1 hidden sm:block"></div>
+                
+                <div class="hidden sm:flex gap-2">
+                    <button onclick="saveHTML()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm hover:shadow flex items-center gap-2">
+                        <i class="fas fa-save"></i> Speichern
+                    </button>
+                    <div class="relative group">
+                        <button class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm hover:shadow flex items-center gap-2">
+                            <i class="fas fa-download"></i> Export
+                        </button>
+                        <div class="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-xl shadow-xl py-1 hidden group-hover:block border border-gray-100 dark:border-gray-700 z-50">
+                            <a href="#" onclick="exportPDF()" class="block px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"><i class="fas fa-file-pdf mr-2 text-red-500 w-5"></i> PDF drucken</a>
+                            <a href="#" onclick="exportCSV()" class="block px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"><i class="fas fa-file-csv mr-2 text-green-500 w-5"></i> CSV Datei</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sm:hidden relative group">
+                    <button class="w-10 h-10 bg-gray-100 dark:bg-gray-700 rounded-xl flex items-center justify-center text-gray-600 dark:text-gray-300">
+                        <i class="fas fa-ellipsis-v"></i>
+                    </button>
+                    <div class="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-xl shadow-xl py-2 hidden group-hover:block border border-gray-100 dark:border-gray-700 z-50">
+                        <a href="#" onclick="saveHTML()" class="block px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 border-b dark:border-gray-700"><i class="fas fa-save mr-2 text-green-500 w-5"></i> Speichern</a>
+                        <a href="#" onclick="exportPDF()" class="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200"><i class="fas fa-file-pdf mr-2 text-red-500 w-5"></i> PDF</a>
+                        <a href="#" onclick="exportCSV()" class="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200"><i class="fas fa-file-csv mr-2 text-green-500 w-5"></i> CSV</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="bg-white dark:bg-gray-800 border-b dark:border-gray-700 no-print sticky top-[68px] z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto overflow-x-auto scrollbar-hide">
+            <div class="flex px-4 py-2 space-x-2 min-w-max" id="monthTabs">
+                </div>
+        </div>
+    </div>
+
+    <main class="flex-grow p-4 md:p-8" id="pdfContent">
+        <div class="max-w-7xl mx-auto print-container bg-white dark:bg-gray-800 shadow-xl shadow-gray-200/50 dark:shadow-none rounded-2xl min-h-[800px] p-6 md:p-10 border border-gray-100 dark:border-gray-700">
+            
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 md:mb-10 border-b border-gray-100 dark:border-gray-700 pb-6 gap-4">
+                <div>
+                    <h2 id="currentMonthTitle" class="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white tracking-tight">Januar</h2>
+                    <p class="text-gray-500 dark:text-gray-400 text-sm md:text-base mt-2 flex items-center gap-2" id="subTitle">
+                        <i class="far fa-calendar-alt"></i> Monatliche Finanzübersicht
+                    </p>
+                </div>
+                <div class="w-full md:w-auto text-left md:text-right bg-blue-50 dark:bg-blue-900/10 p-4 md:p-0 rounded-xl md:bg-transparent md:dark:bg-transparent" id="headerTotalContainer">
+                    <p class="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Verfügbar</p>
+                    <div id="bigTotal" class="text-4xl md:text-5xl font-extrabold text-blue-600 dark:text-blue-400 tracking-tight">0,00 €</div>
+                </div>
+            </div>
+
+            <div id="templateView" class="hidden animate-fade-in">
+                <div class="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border border-blue-100 dark:border-blue-800/50 rounded-2xl p-6 mb-8 flex flex-col sm:flex-row gap-4">
+                    <div class="w-12 h-12 bg-blue-100 dark:bg-blue-800 rounded-full flex items-center justify-center flex-shrink-0 text-blue-600 dark:text-blue-300">
+                        <i class="fas fa-cog text-xl"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-lg text-blue-900 dark:text-blue-100 mb-1">Globale Einstellungen & Vorlagen</h4>
+                        <p class="text-sm text-blue-700 dark:text-blue-300 leading-relaxed max-w-2xl">
+                           Hier eingetragene Werte werden beim Klick auf "Synchronisieren" in alle Monate übertragen.
+                           <strong>Fixkosten/Invests:</strong> Einträge mit gleichem Namen werden aktualisiert (Preis angepasst). Neue Einträge werden hinzugefügt.
+                           <strong>Hinweis:</strong> Gehalt wird NICHT übertragen (bitte monatlich eintragen).
+                        </p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10">
+                    <div class="space-y-6">
+                        <div class="card bg-green-50/50 dark:bg-green-900/10 p-6 rounded-2xl border border-green-100 dark:border-green-800/30">
+                            <h3 class="font-semibold text-lg mb-5 text-gray-800 dark:text-gray-100">Tank-Budget (Vorlage)</h3>
+                            <div class="grid grid-cols-1 gap-5">
+                                <div>
+                                    <label class="block text-xs font-bold uppercase text-gray-400 mb-2">Pauschal-Budget Tanken</label>
+                                    <div class="relative">
+                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><i class="fas fa-gas-pump text-xs"></i></span>
+                                        <input type="number" inputmode="decimal" id="tmpl_fuel" onchange="updateTemplateValue('fuel', this.value)" class="w-full pl-10 pr-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition shadow-sm font-medium" placeholder="0.00">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card bg-blue-50/50 dark:bg-blue-900/10 p-6 rounded-2xl border border-blue-100 dark:border-blue-800/30">
+                            <div class="flex justify-between items-center mb-5">
+                                <h3 class="font-semibold text-lg text-blue-900 dark:text-blue-100">Standard Fixkosten</h3>
+                            </div>
+                            <div id="tmpl_fixedList" class="space-y-3"></div>
+                            <button onclick="addTemplateItem('fixed')" class="add-btn-container w-full mt-4 py-2.5 bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-800 dark:hover:bg-blue-700 dark:text-blue-100 rounded-lg transition flex items-center justify-center gap-2 font-bold no-print shadow-sm">
+                                <i class="fas fa-plus"></i> Eintrag hinzufügen
+                            </button>
+                        </div>
+
+                        <div class="card bg-purple-50/50 dark:bg-purple-900/10 p-6 rounded-2xl border border-purple-100 dark:border-purple-800/30">
+                            <div class="flex justify-between items-center mb-5">
+                                <h3 class="font-semibold text-lg text-purple-900 dark:text-purple-100">Standard Investments</h3>
+                            </div>
+                            <div id="tmpl_investList" class="space-y-3"></div>
+                            <button onclick="addTemplateItem('invest')" class="add-btn-container w-full mt-4 py-2.5 bg-purple-100 hover:bg-purple-200 text-purple-700 dark:bg-purple-800 dark:hover:bg-purple-700 dark:text-purple-100 rounded-lg transition flex items-center justify-center gap-2 font-bold no-print shadow-sm">
+                                <i class="fas fa-plus"></i> Eintrag hinzufügen
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col justify-center items-center bg-gray-50 dark:bg-gray-800/30 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-3xl p-8 lg:p-12 text-center h-fit sticky top-24">
+                        <div class="w-20 h-20 bg-blue-50 dark:bg-blue-900/20 rounded-full flex items-center justify-center mb-6 text-blue-500 animate-pulse-slow">
+                            <i class="fas fa-sync-alt text-3xl"></i>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-3">Synchronisieren</h3>
+                        <p class="text-gray-500 dark:text-gray-400 mb-8 max-w-sm leading-relaxed">
+                            Überträgt Tank-Budget, Fixkosten und Investments in alle Monate.
+                            <br><span class="text-xs text-gray-400">(Gehalt und variable Ausgaben bleiben unberührt)</span>
+                        </p>
+                        <button onclick="applyTemplateToAll()" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-xl shadow-lg shadow-blue-500/30 transform transition active:scale-95 flex items-center justify-center gap-3">
+                            <span>Auf alle Monate übertragen</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="monthView" class="grid grid-cols-1 xl:grid-cols-3 gap-8 hidden animate-fade-in">
+                <div class="xl:col-span-2 space-y-6">
+                    <div class="card bg-green-50/50 dark:bg-green-900/10 p-5 md:p-6 rounded-2xl border border-green-100 dark:border-green-800/30 shadow-sm relative">
+                        <div id="carryoverAlert" class="hidden mb-6 bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-r shadow-sm" role="alert">
+                            <div class="flex items-center">
+                                <i class="fas fa-exclamation-triangle mr-2 text-xl"></i>
+                                <div>
+                                    <p class="font-bold">Achtung: Minus aus Vormonat</p>
+                                    <p class="text-sm">Es wurden <span id="carryoverAmount" class="font-bold">0,00 €</span> vom Budget abgezogen, da der Vormonat im Minus endete.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h3 class="font-semibold text-lg mb-5 flex items-center gap-2 text-gray-800 dark:text-gray-100">
+                            <div class="w-8 h-8 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600"><i class="fas fa-money-bill-wave"></i></div>
+                             Einnahmen & Tank-Planung
+                        </h3>
+                        
+                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-gray-400 mb-2">Gehalt (Vormonat)</label>
+                                <div class="relative group">
+                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition">€</span>
+                                    <input type="number" inputmode="decimal" id="salaryInput" onchange="updateData('salary', this.value)" class="w-full pl-10 pr-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition shadow-sm font-medium" placeholder="0.00">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-gray-400 mb-2">Tank-Budget (Plan)</label>
+                                <div class="relative group">
+                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-yellow-500 transition"><i class="fas fa-gas-pump text-xs"></i></span>
+                                    <input type="number" inputmode="decimal" id="fuelInput" onchange="updateData('fuel', this.value)" class="w-full pl-10 pr-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-yellow-500 outline-none transition shadow-sm font-medium" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-yellow-50/50 dark:bg-yellow-900/10 rounded-xl p-4 border border-yellow-100 dark:border-yellow-800/30">
+                            <div class="flex justify-between items-center mb-3">
+                                <button onclick="toggleSection('fuelEntryList', 'chevronFuel')" class="flex items-center gap-2 focus:outline-none hover:opacity-75 transition">
+                                    <h4 class="text-sm font-bold text-yellow-800 dark:text-yellow-200 uppercase">Tank-Belege (Ist)</h4>
+                                    <i id="chevronFuel" class="fas fa-chevron-down text-yellow-600 text-xs transition-transform duration-200"></i>
+                                </button>
+                            </div>
+                            
+                            <div id="fuelEntryList" class="space-y-2 mb-3 grid grid-cols-2 sm:grid-cols-3 gap-2 transition-all origin-top"></div>
+                            
+                            <button onclick="addItem('fuelEntries')" class="add-btn-container w-full mt-2 py-2 bg-yellow-100 hover:bg-yellow-200 text-yellow-700 dark:bg-yellow-800 dark:hover:bg-yellow-700 dark:text-yellow-100 rounded-lg transition flex items-center justify-center gap-2 font-bold bg-transparent no-print shadow-sm text-sm">
+                                 <i class="fas fa-plus"></i> Beleg hinzufügen
+                            </button>
+
+                            <div class="pt-3 border-t border-yellow-200 dark:border-yellow-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-sm mt-4">
+                                <div class="flex gap-4">
+                                    <span class="text-gray-500">Summe Quittungen: <span id="sumFuelReal" class="font-bold text-gray-700 dark:text-gray-200">0,00 €</span></span>
+                                </div>
+                                <div class="bg-white dark:bg-gray-800 px-3 py-1 rounded text-yellow-700 dark:text-yellow-400 font-semibold text-xs sm:text-sm border border-yellow-100 dark:border-yellow-900">
+                                    <i class="fas fa-calculator mr-1"></i> Kalkuliert mit: <span id="fuelCalculationMode">Budget</span> (<span id="fuelEffectiveCost">0,00 €</span>)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card bg-orange-50/50 dark:bg-orange-900/10 p-5 md:p-6 rounded-2xl border border-orange-100 dark:border-orange-800/30 shadow-sm">
+                        <div class="flex justify-between items-center mb-5">
+                            <button onclick="toggleSection('variableList', 'chevronVar')" class="font-semibold text-lg flex items-center gap-2 text-orange-900 dark:text-orange-100 hover:opacity-75 transition focus:outline-none">
+                                <div class="w-8 h-8 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-orange-600"><i class="fas fa-shopping-cart"></i></div>
+                                Variable Ausgaben
+                                <i id="chevronVar" class="fas fa-chevron-down text-sm text-orange-400 transition-transform duration-200 ml-1"></i>
+                            </button>
+                            <button onclick="askDeleteAllVariable()" class="text-xs bg-red-100 hover:bg-red-200 text-red-700 dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-900/50 px-3 py-1.5 rounded-lg transition font-medium flex items-center gap-2 no-print" title="Alle löschen">
+                                <i class="fas fa-trash-alt"></i> <span class="hidden xs:inline">Alle löschen</span>
+                            </button>
+                        </div>
+                        <div id="variableList" class="space-y-3 transition-all origin-top"></div>
+                        
+                        <button onclick="addItem('variable')" class="add-btn-container w-full mt-4 py-2.5 bg-orange-100 hover:bg-orange-200 text-orange-700 dark:bg-orange-800 dark:hover:bg-orange-700 dark:text-orange-100 rounded-lg transition flex items-center justify-center gap-2 font-bold no-print shadow-sm">
+                            <i class="fas fa-plus"></i> Eintrag hinzufügen
+                        </button>
+
+                        <div class="mt-4 pt-4 border-t border-orange-200 dark:border-orange-800/50 flex justify-between text-sm font-bold text-gray-600 dark:text-gray-300">
+                            <span>Summe Variabel:</span>
+                            <span id="sumVariable" class="text-orange-600 dark:text-orange-400">0,00 €</span>
+                        </div>
+                    </div>
+
+                    <div class="card bg-purple-50/50 dark:bg-purple-900/10 p-5 md:p-6 rounded-2xl border border-purple-100 dark:border-purple-800/30 shadow-sm">
+                        <div class="flex justify-between items-center mb-5">
+                            <button onclick="toggleSection('investList', 'chevronInv')" class="font-semibold text-lg flex items-center gap-2 text-purple-900 dark:text-purple-100 hover:opacity-75 transition focus:outline-none">
+                                <div class="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center text-purple-600"><i class="fas fa-piggy-bank"></i></div>
+                                Invest / Urlaub
+                                <i id="chevronInv" class="fas fa-chevron-down text-sm text-purple-400 transition-transform duration-200 ml-1"></i>
+                            </button>
+                        </div>
+                        <div id="investList" class="space-y-3 transition-all origin-top"></div>
+                        
+                        <button onclick="addItem('invest')" class="add-btn-container w-full mt-4 py-2.5 bg-purple-100 hover:bg-purple-200 text-purple-700 dark:bg-purple-800 dark:hover:bg-purple-700 dark:text-purple-100 rounded-lg transition flex items-center justify-center gap-2 font-bold no-print shadow-sm">
+                            <i class="fas fa-plus"></i> Eintrag hinzufügen
+                        </button>
+
+                        <div class="mt-4 pt-4 border-t border-purple-200 dark:border-purple-800/50 flex justify-between text-sm font-bold text-gray-600 dark:text-gray-300">
+                            <span>Summe Invest:</span>
+                            <span id="sumInvest" class="text-purple-600 dark:text-purple-400">0,00 €</span>
+                        </div>
+                    </div>
+
+                    <div class="card bg-blue-50/50 dark:bg-blue-900/10 p-5 md:p-6 rounded-2xl border border-blue-100 dark:border-blue-800/30 shadow-sm">
+                        <div class="flex justify-between items-center mb-5">
+                            <button onclick="toggleSection('fixedList', 'chevronFix')" class="font-semibold text-lg flex items-center gap-2 text-blue-900 dark:text-blue-100 hover:opacity-75 transition focus:outline-none">
+                                <div class="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600"><i class="fas fa-home"></i></div>
+                                Fixkosten
+                                <i id="chevronFix" class="fas fa-chevron-down text-sm text-blue-400 transition-transform duration-200 ml-1"></i>
+                            </button>
+                        </div>
+                        <div id="fixedList" class="space-y-3 transition-all origin-top"></div>
+                        
+                        <button onclick="addItem('fixed')" class="add-btn-container w-full mt-4 py-2.5 bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-800 dark:hover:bg-blue-700 dark:text-blue-100 rounded-lg transition flex items-center justify-center gap-2 font-bold no-print shadow-sm">
+                            <i class="fas fa-plus"></i> Eintrag hinzufügen
+                        </button>
+
+                        <div class="mt-4 pt-4 border-t border-blue-200 dark:border-blue-800/50 flex justify-between text-sm font-bold text-gray-600 dark:text-gray-300">
+                            <span>Summe Fix:</span>
+                            <span id="sumFixed" class="text-blue-600 dark:text-blue-400">0,00 €</span>
+                        </div>
+                    </div>
+
+                 </div>
+
+                <div class="xl:col-span-1 space-y-6">
+                    <div class="sticky top-28">
+                        <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 shadow-lg shadow-gray-200/50 dark:shadow-none">
+                            <h3 class="text-lg font-bold mb-6 text-center">Verteilung</h3>
+                            <div class="relative h-72 w-full">
+                                <canvas id="financeChart"></canvas>
+                            </div>
+                            
+                            <div class="mt-8 space-y-4">
+                                <div class="flex justify-between items-center text-sm p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
+                                    <span class="flex items-center gap-3"><div class="w-3 h-3 rounded-full bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]"></div> Fixkosten</span>
+                                    <span id="chartFixed" class="font-bold font-mono">0 €</span>
+                                </div>
+                                <div class="flex justify-between items-center text-sm p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
+                                    <span class="flex items-center gap-3"><div class="w-3 h-3 rounded-full bg-orange-500 shadow-[0_0_10px_rgba(249,115,22,0.5)]"></div> Variabel</span>
+                                    <span id="chartVar" class="font-bold font-mono">0 €</span>
+                                </div>
+                                <div class="flex justify-between items-center text-sm p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
+                                    <span class="flex items-center gap-3"><div class="w-3 h-3 rounded-full bg-yellow-500 shadow-[0_0_10px_rgba(234,179,8,0.5)]"></div> Tanken (effektiv)</span>
+                                    <span id="chartFuel" class="font-bold font-mono">0 €</span>
+                                </div>
+                                <div class="flex justify-between items-center text-sm p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
+                                    <span class="flex items-center gap-3"><div class="w-3 h-3 rounded-full bg-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.5)]"></div> Invest/Urlaub</span>
+                                    <span id="chartInvest" class="font-bold font-mono">0 €</span>
+                                </div>
+                                <div class="border-t border-gray-100 dark:border-gray-700 my-4"></div>
+                                <div class="flex justify-between items-center text-base p-2 bg-green-50 dark:bg-green-900/10 rounded-lg border border-green-100 dark:border-green-900/30">
+                                    <span class="font-bold text-green-700 dark:text-green-400">Verfügbar</span>
+                                    <span id="chartRest" class="font-bold font-mono text-green-700 dark:text-green-400">0 €</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="xl:col-span-3 mt-8">
+                    <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 shadow-sm">
+                        <h3 class="text-lg font-bold mb-4 text-gray-700 dark:text-gray-300">Detail-Zusammenfassung (Sortiert nach Betrag)</h3>
+                        <div id="detailedSummary" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 text-sm"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="yearView" class="hidden animate-fade-in">
+                <h3 class="text-2xl font-bold mb-6">Jahresübersicht</h3>
+                <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                    <table class="w-full text-sm text-left text-gray-500 dark:text-gray-400">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-300">
+                            <tr>
+                                <th class="px-6 py-4">Monat</th>
+                                <th class="px-6 py-4">Einnahmen</th>
+                                <th class="px-6 py-4">Ausgaben (Gesamt)</th>
+                                <th class="px-6 py-4">Invest</th>
+                                <th class="px-6 py-4 text-right">Rest</th>
+                            </tr>
+                        </thead>
+                        <tbody id="yearTableBody" class="divide-y divide-gray-200 dark:divide-gray-700">
+                            </tbody>
+                        <tfoot class="font-bold text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-800">
+                            <tr>
+                                <td class="px-6 py-4">GESAMT</td>
+                                <td class="px-6 py-4 text-green-600" id="yearTotalIncome">0 €</td>
+                                <td class="px-6 py-4 text-red-500" id="yearTotalExpenses">0 €</td>
+                                <td class="px-6 py-4 text-purple-500" id="yearTotalInvest">0 €</td>
+                                <td class="px-6 py-4 text-right" id="yearTotalRest">0 €</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="mt-10 h-80 bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                    <canvas id="yearChart"></canvas>
+                </div>
+            </div>
+
+        </div>
+    </main>
+    
+    <footer class="bg-white dark:bg-gray-800 border-t dark:border-gray-700 py-8 mt-auto no-print text-center text-sm text-gray-500">
+        <p>&copy; 2025 Finanzplaner. Daten werden lokal gespeichert.</p>
+    </footer>
+
+    <div id="deleteModal" class="fixed inset-0 bg-gray-900/60 hidden flex items-center justify-center z-50 backdrop-blur-sm p-4 no-print">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-8 max-w-sm w-full border dark:border-gray-700 transform transition-all scale-100">
+            <div class="text-center">
+                <div class="w-16 h-16 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center mx-auto mb-6">
+                    <i class="fas fa-trash-alt text-red-500 text-2xl"></i>
+                </div>
+                
+                <h3 id="deleteTitle" class="text-xl font-bold text-gray-900 dark:text-white mb-2">Wirklich löschen?</h3>
+                <p id="deleteDesc" class="text-gray-500 dark:text-gray-400 text-sm mb-8 leading-relaxed">Der Eintrag wird unwiderruflich entfernt.</p>
+                
+                <div id="deleteButtonsStandard" class="flex gap-3 justify-center">
+                    <button onclick="closeModal()" class="flex-1 px-5 py-3 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-sm font-semibold transition">
+                        Abbrechen
+                    </button>
+                    <button onclick="confirmDelete('single')" class="flex-1 px-5 py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl text-sm font-semibold transition shadow-lg shadow-red-500/30">
+                        Löschen
+                    </button>
+                </div>
+
+                <div id="deleteButtonsTemplate" class="hidden flex flex-col gap-3">
+                     <button onclick="confirmDelete('single')" class="w-full px-5 py-3 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-sm font-semibold transition">
+                        Nur Vorlage löschen
+                    </button>
+                    <button onclick="confirmDelete('all')" class="w-full px-5 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold transition shadow-lg shadow-red-500/30">
+                        Überall löschen (Jan-Dez)
+                    </button>
+                    <button onclick="closeModal()" class="w-full px-5 py-2 text-gray-400 hover:text-gray-600 text-sm font-medium transition">
+                        Abbrechen
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA STRUCTURE ---
+        let appData = {
+            activeTab: -1,
+            template: {
+                salary: 0,
+                fuel: 0, 
+                fixed: [{name: 'Miete', cost: 0}, {name: 'Internet', cost: 0}],
+                invest: [{name: 'ETF Sparplan', cost: 0}]
+            },
+            months: Array.from({length: 12}, () => ({
+                salary: 0,
+                fuel: 0, 
+                fuelEntries: [], 
+                fixed: [], 
+                variable: [],
+                invest: []
+            }))
+        };
+        // --- MIGRATION & LOAD ---
+        const stored = localStorage.getItem('finanzplaner_data_v2');
+        if (stored) {
+            try {
+                const parsed = JSON.parse(stored);
+                if (parsed.months) {
+                    parsed.months.forEach(m => {
+                        if (!m.fuelEntries) m.fuelEntries = [];
+                    });
+                }
+                if (!parsed.template) {
+                     parsed.template = { salary: 0, fuel: 0, fixed: [], invest: [] };
+                }
+                appData = parsed;
+            } catch (e) { console.error("Data load error", e); }
+        }
+
+        // --- GLOBAL VARIABLES ---
+        const monthNames = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+        const fullMonthNames = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+        let currentMonth = appData.activeTab;
+        let financeChartInstance = null;
+        let yearChartInstance = null;
+        let deleteTarget = null;
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initTabs();
+            if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+            renderApp();
+        });
+        function initTabs() {
+            const container = document.getElementById('monthTabs');
+            container.innerHTML = '';
+            
+            const tplBtn = document.createElement('button');
+            tplBtn.className = `tab-btn px-5 py-2.5 text-sm font-bold text-gray-600 hover:text-blue-600 dark:text-gray-300 dark:hover:text-white transition whitespace-nowrap flex items-center gap-2 mr-1`;
+            tplBtn.innerHTML = '<i class="fas fa-cog"></i> <span class="hidden sm:inline">Vorlagen</span>';
+            tplBtn.onclick = () => switchTab(-1);
+            if (currentMonth === -1) tplBtn.classList.add('active');
+            container.appendChild(tplBtn);
+            monthNames.forEach((name, index) => {
+                const btn = document.createElement('button');
+                btn.className = `tab-btn px-3 md:px-4 py-2.5 text-sm font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 transition whitespace-nowrap min-w-[3rem] text-center`;
+                btn.innerText = name;
+                btn.onclick = () => switchTab(index);
+                if (index === currentMonth) btn.classList.add('active');
+                container.appendChild(btn);
+            });
+            const yearBtn = document.createElement('button');
+            yearBtn.className = `tab-btn px-4 py-2.5 text-sm font-medium text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-white transition whitespace-nowrap ml-1`;
+            yearBtn.innerHTML = '<i class="fas fa-chart-line"></i> <span class="hidden sm:inline">Jahr</span>';
+            yearBtn.onclick = () => switchTab(12);
+            if (currentMonth === 12) yearBtn.classList.add('active');
+            container.appendChild(yearBtn);
+        }
+
+        function switchTab(index) {
+            currentMonth = index;
+            appData.activeTab = index;
+            saveDataLocal();
+            initTabs(); 
+            renderApp();
+        }
+
+        function saveDataLocal() {
+            localStorage.setItem('finanzplaner_data_v2', JSON.stringify(appData));
+        }
+
+        // --- SEARCH LOGIC (NEW) ---
+        function performSearch(query) {
+            const resultsContainer = document.getElementById('searchResults');
+            const clearBtn = document.getElementById('searchClearBtn');
+
+            if (!query) {
+                resultsContainer.classList.add('hidden');
+                clearBtn.classList.add('hidden');
+                return;
+            }
+            
+            clearBtn.classList.remove('hidden');
+            if (query.length < 2) {
+                resultsContainer.classList.add('hidden');
+                return;
+            }
+
+            let matches = [];
+            const categories = [
+                { id: 'fixed', label: 'Fixkosten', color: 'text-blue-600 dark:text-blue-400' },
+                { id: 'variable', label: 'Variabel', color: 'text-orange-600 dark:text-orange-400' },
+                { id: 'invest', label: 'Invest', color: 'text-purple-600 dark:text-purple-400' },
+                { id: 'fuelEntries', label: 'Tanken', color: 'text-yellow-600 dark:text-yellow-400' }
+            ];
+            appData.months.forEach((monthData, monthIndex) => {
+                categories.forEach(cat => {
+                    if (monthData[cat.id]) {
+                        monthData[cat.id].forEach(item => {
+                            // Safe name check
+                            let name = item.name ? item.name : (cat.id === 'fuelEntries' ? 'Tankbeleg' : 'Unbenannt');
+                            if (name.toLowerCase().includes(query.toLowerCase())) {
+                                matches.push({
+                                    monthIndex: monthIndex,
+                                    catLabel: cat.label,
+                                    catColor: cat.color,
+                                    name: name,
+                                    cost: parseFloat(item.cost) || 0
+                                });
+                            }
+                        });
+                    }
+                });
+            });
+            // Render Results
+            if (matches.length === 0) {
+                resultsContainer.innerHTML = '<div class="p-4 text-sm text-gray-500 text-center italic">Keine Ergebnisse gefunden.</div>';
+            } else {
+                resultsContainer.innerHTML = matches.map(m => `
+                    <div onclick="switchTab(${m.monthIndex}); closeSearchDirect()" class="px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer border-b border-gray-100 dark:border-gray-700 last:border-0 transition-colors">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="font-medium text-gray-800 dark:text-gray-200 text-sm truncate pr-2">${m.name}</span>
+                            <span class="font-bold ${m.catColor} text-sm whitespace-nowrap">${m.cost.toFixed(2).replace('.', ',')} €</span>
+                        </div>
+                        <div class="text-xs text-gray-400 flex justify-between">
+                            <span>${fullMonthNames[m.monthIndex]}</span>
+                            <span class="opacity-75 uppercase tracking-wide text-[10px] border border-gray-200 dark:border-gray-600 px-1.5 rounded">${m.catLabel}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            resultsContainer.classList.remove('hidden');
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('searchResults').classList.add('hidden');
+            document.getElementById('searchClearBtn').classList.add('hidden');
+        }
+
+        function closeSearch(event) {
+            // Close if clicked outside
+            const container = document.querySelector('.max-w-md.relative.group');
+            if (container && !container.contains(event.target)) {
+                document.getElementById('searchResults').classList.add('hidden');
+            }
+        }
+        
+        function closeSearchDirect() {
+            document.getElementById('searchResults').classList.add('hidden');
+        }
+
+
+        // --- UI TOGGLE FUNCTION ---
+        function toggleSection(listId, iconId) {
+            const list = document.getElementById(listId);
+            const icon = document.getElementById(iconId);
+            
+            if (list.classList.contains('hidden')) {
+                // Open
+                list.classList.remove('hidden');
+                icon.classList.remove('-rotate-90');
+            } else {
+                // Close
+                list.classList.add('hidden');
+                icon.classList.add('-rotate-90');
+            }
+        }
+
+        // --- RENDERING ---
+        function renderApp() {
+            const templateView = document.getElementById('templateView');
+            const monthView = document.getElementById('monthView');
+            const yearView = document.getElementById('yearView');
+            const title = document.getElementById('currentMonthTitle');
+            const subTitle = document.getElementById('subTitle');
+            const headerTotal = document.getElementById('headerTotalContainer');
+            templateView.classList.add('hidden');
+            monthView.classList.add('hidden');
+            yearView.classList.add('hidden');
+            headerTotal.classList.remove('invisible');
+
+            if (currentMonth === -1) {
+                // Template
+                templateView.classList.remove('hidden');
+                title.innerText = "Einstellungen";
+                subTitle.innerHTML = '<i class="fas fa-cog"></i> Stammdaten & Vorlagen';
+                headerTotal.classList.add('invisible');
+                renderTemplateView();
+            }
+            else if (currentMonth === 12) {
+                // Year
+                yearView.classList.remove('hidden');
+                title.innerText = "Jahr " + new Date().getFullYear();
+                subTitle.innerHTML = '<i class="fas fa-chart-line"></i> Jahreszusammenfassung';
+                headerTotal.classList.add('invisible');
+                renderYearOverview();
+            } else {
+                // Month
+                monthView.classList.remove('hidden');
+                title.innerText = fullMonthNames[currentMonth];
+                subTitle.innerHTML = '<i class="far fa-calendar-alt"></i> Monatliche Finanzübersicht';
+                renderMonthData();
+            }
+        }
+
+        function renderList(elementId, items, type, isTemplate) {
+            const container = document.getElementById(elementId);
+            container.innerHTML = '';
+            
+            const updateFn = isTemplate ? 'updateTemplateItem' : 'updateItem';
+            items.forEach((item, index) => {
+                const row = document.createElement('div');
+                
+                // Smart Placeholder logic: empty string if value is 0, else value
+                const displayCost = item.cost === 0 ? '' : item.cost;
+
+                if (type === 'fuelEntries') {
+                    // Optimized for Fuel: No Name Field, simplified layout
+                    row.className = 'flex gap-2 items-center group mb-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg p-1.5';
+                    row.innerHTML = `
+                        <div class="relative w-full">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs">€</span>
+                            <input type="number" inputmode="decimal" step="0.01" value="${displayCost}" onchange="${updateFn}('${type}', ${index}, 'cost', this.value)" class="w-full pl-6 pr-2 py-1.5 bg-transparent border-none text-base text-right focus:ring-0 font-mono font-medium" placeholder="0.00">
+                        </div>
+                        <button onclick="askDelete('${type}', ${index}, ${isTemplate})" class="w-8 h-8 flex-shrink-0 flex items-center justify-center text-gray-400 hover:text-red-500 rounded-lg transition" title="Löschen"><i class="fas fa-times"></i></button>
+                    `;
+                } else {
+                    // Standard Layout for other lists
+                    row.className = 'flex flex-col sm:flex-row gap-2 sm:gap-3 items-start sm:items-start group mb-3 bg-gray-50/50 dark:bg-gray-800/30 p-2 sm:p-0 rounded-xl sm:bg-transparent sm:dark:bg-transparent';
+                    const resizeScript = "this.style.height = ''; this.style.height = this.scrollHeight + 'px'";
+                    row.innerHTML = `
+                        <div class="w-full sm:flex-grow relative">
+                             <textarea rows="1" oninput="${resizeScript}" onfocus="${resizeScript}" onchange="${updateFn}('${type}', ${index}, 'name', this.value)" class="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2.5 text-base focus:ring-1 focus:ring-blue-500 outline-none transition placeholder-gray-300 resize-y min-h-[46px] overflow-hidden" placeholder="Beschreibung">${item.name}</textarea>
+                        </div>
+                        <div class="flex gap-2 w-full sm:w-auto items-start justify-end">
+                            <div class="relative w-32 sm:w-28 flex-shrink-0">
+                                <span class="absolute left-3 top-3 text-gray-400 text-xs">€</span>
+                                <input type="number" inputmode="decimal" step="0.01" value="${displayCost}" onchange="${updateFn}('${type}', ${index}, 'cost', this.value)" class="w-full pl-7 pr-3 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg text-base text-right focus:ring-1 focus:ring-blue-500 outline-none transition font-mono" placeholder="0.00">
+                            </div>
+                            <button onclick="askDelete('${type}', ${index}, ${isTemplate})" class="w-11 h-11 sm:w-11 sm:h-11 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition no-print bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 sm:border-transparent sm:bg-transparent" title="Löschen"><i class="fas fa-trash-alt"></i></button>
+                        </div>
+                    `;
+                    const ta = row.querySelector('textarea');
+                    if(ta && ta.value) {
+                        // slight delay to ensure render
+                        setTimeout(() => { ta.style.height = ta.scrollHeight + 'px'; }, 10);
+                    }
+                }
+                container.appendChild(row);
+            });
+        }
+
+        // --- RENDER SUMMARY ---
+        function renderSummary() {
+            const data = appData.months[currentMonth];
+            const salary = data.salary || 0;
+            const container = document.getElementById('detailedSummary');
+            if(!container) return; 
+            
+            container.innerHTML = '';
+            const fmt = (n) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n);
+            const getPerc = (val) => salary > 0 ? ((val / salary) * 100).toFixed(1).replace('.', ',') + '%' : '0%';
+            // 1. Variable (Sorted High to Low)
+            const varSorted = [...(data.variable || [])].sort((a, b) => b.cost - a.cost);
+            let htmlVar = `<div class="space-y-1"><h4 class="font-bold text-orange-600 text-xs uppercase mb-2 border-b border-orange-200 dark:border-orange-900/50 pb-1">Variable Ausgaben</h4>`;
+            if (varSorted.length === 0) htmlVar += `<p class="text-xs text-gray-400 italic">Keine Einträge</p>`;
+            varSorted.forEach(item => {
+                htmlVar += `<div class="flex justify-between text-xs dark:text-gray-300"><span>${item.name || 'Unbenannt'}</span><span class="font-medium">${fmt(item.cost)} <span class="text-xs text-gray-400">(${getPerc(item.cost)})</span></span></div>`;
+            });
+            htmlVar += `</div>`;
+
+            // 2. Invest (Sorted High to Low)
+            const invSorted = [...(data.invest || [])].sort((a, b) => b.cost - a.cost);
+            let htmlInv = `<div class="space-y-1"><h4 class="font-bold text-purple-600 text-xs uppercase mb-2 border-b border-purple-200 dark:border-purple-900/50 pb-1">Invest / Sparen</h4>`;
+            if (invSorted.length === 0) htmlInv += `<p class="text-xs text-gray-400 italic">Keine Einträge</p>`;
+            invSorted.forEach(item => {
+                htmlInv += `<div class="flex justify-between text-xs dark:text-gray-300"><span>${item.name || 'Unbenannt'}</span><span class="font-medium">${fmt(item.cost)} <span class="text-xs text-gray-400">(${getPerc(item.cost)})</span></span></div>`;
+            });
+            htmlInv += `</div>`;
+
+            // 3. Fixed (Sorted High to Low)
+            const fixSorted = [...(data.fixed || [])].sort((a, b) => b.cost - a.cost);
+            let htmlFix = `<div class="space-y-1"><h4 class="font-bold text-blue-600 text-xs uppercase mb-2 border-b border-blue-200 dark:border-blue-900/50 pb-1">Fixkosten</h4>`;
+            if (fixSorted.length === 0) htmlFix += `<p class="text-xs text-gray-400 italic">Keine Einträge</p>`;
+            fixSorted.forEach(item => {
+                htmlFix += `<div class="flex justify-between text-xs dark:text-gray-300"><span>${item.name || 'Unbenannt'}</span><span class="font-medium">${fmt(item.cost)} <span class="text-xs text-gray-400">(${getPerc(item.cost)})</span></span></div>`;
+            });
+            htmlFix += `</div>`;
+
+            // 4. Fuel (Sequential)
+            let htmlFuel = `<div class="space-y-1"><h4 class="font-bold text-yellow-600 text-xs uppercase mb-2 border-b border-yellow-200 dark:border-yellow-900/50 pb-1">Tank-Belege (Chronologisch)</h4>`;
+            if (!data.fuelEntries || data.fuelEntries.length === 0) htmlFuel += `<p class="text-xs text-gray-400 italic">Keine Belege</p>`;
+            else {
+                data.fuelEntries.forEach((item, i) => {
+                    htmlFuel += `<div class="flex justify-between text-xs dark:text-gray-300"><span>Tankung #${i+1}</span><span class="font-medium">${fmt(item.cost)} <span class="text-xs text-gray-400">(${getPerc(item.cost)})</span></span></div>`;
+                });
+            }
+            htmlFuel += `</div>`;
+            container.innerHTML = htmlVar + htmlInv + htmlFix + htmlFuel;
+        }
+
+        // --- DELETE MODAL LOGIC (UPDATED) ---
+        function askDelete(type, index, isTemplate) {
+            deleteTarget = { type, index, isTemplate };
+            const modal = document.getElementById('deleteModal');
+            const stdBtns = document.getElementById('deleteButtonsStandard');
+            const tmplBtns = document.getElementById('deleteButtonsTemplate');
+            const title = document.getElementById('deleteTitle');
+            const desc = document.getElementById('deleteDesc');
+            if (isTemplate) {
+                // Template Mode
+                const name = appData.template[type][index].name || 'Diesen Eintrag';
+                title.innerText = "Vorlage löschen?";
+                desc.innerText = `Soll "${name}" nur aus der Vorlage oder auch aus allen Monaten entfernt werden?`;
+                stdBtns.classList.add('hidden');
+                tmplBtns.classList.remove('hidden');
+            } else {
+                // Normal Mode
+                title.innerText = "Wirklich löschen?";
+                desc.innerText = "Der Eintrag wird unwiderruflich entfernt.";
+                stdBtns.classList.remove('hidden');
+                tmplBtns.classList.add('hidden');
+            }
+            
+            modal.classList.remove('hidden');
+        }
+
+        function askDeleteAllVariable() {
+            deleteTarget = { type: 'variable_all' };
+            const modal = document.getElementById('deleteModal');
+            const stdBtns = document.getElementById('deleteButtonsStandard');
+            const tmplBtns = document.getElementById('deleteButtonsTemplate');
+            const title = document.getElementById('deleteTitle');
+            const desc = document.getElementById('deleteDesc');
+            title.innerText = "Alles löschen?";
+            desc.innerText = `Möchtest du wirklich alle variablen Ausgaben für ${fullMonthNames[currentMonth]} unwiderruflich löschen?`;
+            // Use standard buttons
+            stdBtns.classList.remove('hidden');
+            tmplBtns.classList.add('hidden');
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('deleteModal').classList.add('hidden');
+            deleteTarget = null;
+        }
+
+        function confirmDelete(mode) {
+            if (!deleteTarget) return;
+            // Handle "Delete All Variable" case
+            if (deleteTarget.type === 'variable_all') {
+                appData.months[currentMonth].variable = [];
+                renderMonthData();
+                saveDataLocal();
+                closeModal();
+                return;
+            }
+
+            const { type, index, isTemplate } = deleteTarget;
+            if (isTemplate) {
+                // Save name for deletion across months
+                const itemToDelete = appData.template[type][index];
+                const nameToDelete = itemToDelete.name ? itemToDelete.name.trim().toLowerCase() : null;
+
+                // 1. Delete from Template
+                appData.template[type].splice(index, 1);
+                // 2. Delete from Months if requested
+                if (mode === 'all' && nameToDelete) {
+                    for (let i = 0; i < 12; i++) {
+                        if (appData.months[i] && appData.months[i][type]) {
+                             // Filter out matching items
+                            appData.months[i][type] = appData.months[i][type].filter(item => 
+                                !item.name || item.name.trim().toLowerCase() !== nameToDelete
+                             );
+                        }
+                    }
+                    alert("Eintrag aus Vorlage und allen Monaten entfernt.");
+                }
+
+                renderTemplateView();
+            } else {
+                // Normal single delete
+                appData.months[currentMonth][type].splice(index, 1);
+                renderMonthData();
+            }
+            
+            saveDataLocal();
+            closeModal();
+        }
+
+        // --- TEMPLATE LOGIC ---
+        function renderTemplateView() {
+            const data = appData.template;
+            // Removed Salary Input Update
+            document.getElementById('tmpl_fuel').value = data.fuel || '';
+            // Robust check for arrays
+            renderList('tmpl_fixedList', data.fixed || [], 'fixed', true);
+            renderList('tmpl_investList', data.invest || [], 'invest', true);
+        }
+
+        function updateTemplateValue(field, value) {
+            appData.template[field] = parseFloat(value) || 0;
+            saveDataLocal();
+        }
+
+        function addTemplateItem(type) {
+            if (!appData.template[type]) appData.template[type] = [];
+            appData.template[type].push({name: '', cost: 0});
+            saveDataLocal();
+            renderTemplateView();
+        }
+
+        function updateTemplateItem(type, index, key, value) {
+            if (key === 'cost') value = parseFloat(value) || 0;
+            appData.template[type][index][key] = value;
+            saveDataLocal();
+        }
+
+        // --- SMART SYNC LOGIC ---
+        function applyTemplateToAll() {
+            if(!confirm("Möchtest du die Vorlagen in alle Monate übernehmen? Bestehende Einträge mit gleichem Namen werden aktualisiert, neue hinzugefügt.")) return;
+            try {
+                // REMOVED: const tmplSalary = parseFloat(appData.template.salary) || 0;
+                const tmplFuel = parseFloat(appData.template.fuel) || 0;
+                const tmplFixed = appData.template.fixed || [];
+                const tmplInvest = appData.template.invest || [];
+                const mergeLists = (targetList, sourceList) => {
+                    sourceList.forEach(srcItem => {
+                        if(!srcItem.name.trim()) return;
+                        const existingItem = targetList.find(t => t.name.trim().toLowerCase() === srcItem.name.trim().toLowerCase());
+                        if (existingItem) {
+                            existingItem.cost = srcItem.cost;
+                        } else {
+                            targetList.push({ name: srcItem.name, cost: srcItem.cost });
+                        }
+                    });
+                    return targetList;
+                };
+
+                for (let i = 0; i < 12; i++) {
+                     if (!appData.months[i]) {
+                         appData.months[i] = { salary: 0, fuel: 0, fuelEntries: [], fixed: [], variable: [], invest: [] };
+                    }
+                     // REMOVED: appData.months[i].salary = tmplSalary;
+                    appData.months[i].fuel = tmplFuel;
+                     
+                     if (!appData.months[i].fixed) appData.months[i].fixed = [];
+                     if (!appData.months[i].invest) appData.months[i].invest = [];
+
+                     mergeLists(appData.months[i].fixed, tmplFixed);
+                     mergeLists(appData.months[i].invest, tmplInvest);
+                }
+                saveDataLocal();
+                alert("Erfolgreich synchronisiert! Einträge wurden aktualisiert oder hinzugefügt.");
+            } catch (err) {
+                console.error(err);
+                alert("Ein Fehler ist aufgetreten: " + err.message);
+            }
+        }
+
+        // --- MONTH LOGIC ---
+        function renderMonthData() {
+            const data = appData.months[currentMonth];
+            document.getElementById('salaryInput').value = data.salary === 0 ? '' : data.salary;
+            document.getElementById('fuelInput').value = data.fuel === 0 ? '' : data.fuel;
+            renderList('fuelEntryList', data.fuelEntries || [], 'fuelEntries', false);
+            renderList('fixedList', data.fixed, 'fixed', false);
+            renderList('variableList', data.variable, 'variable', false);
+            renderList('investList', data.invest, 'invest', false);
+            
+            calculateTotals();
+            renderSummary();
+            // Updated Summary Call
+        }
+
+        function updateData(field, value) {
+            appData.months[currentMonth][field] = parseFloat(value) || 0;
+            saveDataLocal();
+            calculateTotals();
+            renderSummary();
+        }
+
+        function addItem(type) {
+            if (!appData.months[currentMonth][type]) {
+                appData.months[currentMonth][type] = [];
+            }
+            appData.months[currentMonth][type].push({name: '', cost: 0});
+            saveDataLocal();
+            renderMonthData();
+        }
+
+        function updateItem(type, index, key, value) {
+            if (key === 'cost') value = parseFloat(value) || 0;
+            appData.months[currentMonth][type][index][key] = value;
+            saveDataLocal();
+            calculateTotals();
+            renderSummary();
+        }
+
+        // Helper function for carryover calc
+        function getCumulativeDebt(targetMonthIndex) {
+            let currentDebt = 0;
+            for (let i = 0; i < targetMonthIndex; i++) {
+                const m = appData.months[i];
+                const sum = (arr) => arr ? arr.reduce((acc, item) => acc + (parseFloat(item.cost) || 0), 0) : 0;
+                const income = m.salary || 0;
+                const fixed = sum(m.fixed);
+                const variable = sum(m.variable);
+                const invest = sum(m.invest);
+                const fuelBudget = m.fuel || 0;
+                const fuelReal = sum(m.fuelEntries);
+                const fuelEff = Math.max(fuelBudget, fuelReal);
+                const totalExpenses = fixed + variable + invest + fuelEff;
+                const result = income - totalExpenses + currentDebt;
+                // Add debt from prev month
+                
+                if (result < 0) {
+                    currentDebt = result;
+                    // Carry over only if negative
+                } else {
+                    currentDebt = 0;
+                    // Cleared
+                }
+            }
+            return currentDebt;
+        }
+
+        function calculateTotals() {
+            const data = appData.months[currentMonth];
+            const sum = (arr) => arr ? arr.reduce((acc, item) => acc + (parseFloat(item.cost) || 0), 0) : 0;
+            const totalFixed = sum(data.fixed);
+            const totalVar = sum(data.variable);
+            const totalInvest = sum(data.invest);
+
+            const fuelBudget = data.fuel || 0;
+            const fuelRealSum = sum(data.fuelEntries);
+            const fuelEffective = Math.max(fuelBudget, fuelRealSum);
+
+            // Get Carryover Debt from previous month
+            const prevDebt = getCumulativeDebt(currentMonth);
+            const salary = data.salary || 0;
+            
+            // Total Expenses now include previous debt (if negative) - Wait, debt reduces available money.
+            // Available = Salary - (Expenses + |Debt|)
+            
+            // We treat prevDebt as a negative number.
+            // So + prevDebt reduces the total.
+            // But usually expense list shows POSITIVE numbers.
+            // Let's stick to: Remaining = Salary - Expenses + prevDebt (since prevDebt is < 0)
+            
+            const totalExpensesForCalc = totalFixed + totalVar + fuelEffective + totalInvest;
+            const remaining = salary - totalExpensesForCalc + prevDebt;
+
+            const fmt = (n) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n);
+            const getPerc = (val) => salary > 0 ? ((val / salary) * 100).toFixed(1).replace('.', ',') + '%' : '0%';
+            document.getElementById('sumFixed').innerText = fmt(totalFixed);
+            document.getElementById('sumVariable').innerText = fmt(totalVar);
+            document.getElementById('sumInvest').innerText = fmt(totalInvest);
+            
+            document.getElementById('sumFuelReal').innerText = fmt(fuelRealSum);
+            document.getElementById('fuelEffectiveCost').innerText = fmt(fuelEffective);
+            // Alert Box logic
+            const alertBox = document.getElementById('carryoverAlert');
+            if (prevDebt < -0.01) { // Tolerance for floats
+                alertBox.classList.remove('hidden');
+                document.getElementById('carryoverAmount').innerText = fmt(Math.abs(prevDebt));
+            } else {
+                alertBox.classList.add('hidden');
+            }
+
+            const calcModeEl = document.getElementById('fuelCalculationMode');
+            if (fuelRealSum > fuelBudget) {
+                calcModeEl.innerText = "Realen Kosten (Budget überschritten)";
+                calcModeEl.parentElement.classList.replace('bg-yellow-50', 'bg-red-50');
+                calcModeEl.parentElement.classList.replace('text-yellow-700', 'text-red-700');
+                calcModeEl.parentElement.classList.replace('dark:bg-yellow-900/20', 'dark:bg-red-900/20');
+                calcModeEl.parentElement.classList.replace('dark:text-yellow-400', 'dark:text-red-400');
+            } else {
+                calcModeEl.innerText = "Budget (Puffer)";
+                calcModeEl.parentElement.classList.remove('bg-red-50', 'text-red-700', 'dark:bg-red-900/20', 'dark:text-red-400');
+                calcModeEl.parentElement.classList.add('bg-yellow-50', 'text-yellow-700', 'dark:bg-yellow-900/20', 'dark:text-yellow-400');
+            }
+
+            const bigTotal = document.getElementById('bigTotal');
+            bigTotal.innerText = fmt(remaining);
+            if(remaining < 0) bigTotal.className = "text-4xl md:text-5xl font-extrabold text-red-500 tracking-tight";
+            else bigTotal.className = "text-4xl md:text-5xl font-extrabold text-blue-600 dark:text-blue-400 tracking-tight";
+
+            document.getElementById('chartFixed').innerText = `${fmt(totalFixed)} (${getPerc(totalFixed)})`;
+            document.getElementById('chartVar').innerText = `${fmt(totalVar)} (${getPerc(totalVar)})`;
+            document.getElementById('chartFuel').innerText = `${fmt(fuelEffective)} (${getPerc(fuelEffective)})`;
+            document.getElementById('chartInvest').innerText = `${fmt(totalInvest)} (${getPerc(totalInvest)})`;
+            document.getElementById('chartRest').innerText = fmt(remaining);
+
+            updateChart(totalFixed, totalVar, fuelEffective, totalInvest, Math.max(0, remaining));
+        }
+
+        // --- CHARTS & EXPORTS ---
+        function updateChart(fixed, variable, fuel, invest, rest) {
+            const ctx = document.getElementById('financeChart').getContext('2d');
+            if (financeChartInstance) financeChartInstance.destroy();
+
+            financeChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Fixkosten', 'Variabel', 'Tanken (effektiv)', 'Invest', 'Verfügbar'],
+                    datasets: [{
+                        data: [fixed, variable, fuel, invest, rest],
+                        backgroundColor: ['#3b82f6', '#f97316', '#eab308', '#a855f7', '#22c55e'],
+                        borderWidth: 0,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    cutout: '75%',
+                    animation: { animateScale: true, animateRotate: true }
+                }
+            });
+        }
+
+        function renderYearOverview() {
+            const tbody = document.getElementById('yearTableBody');
+            tbody.innerHTML = '';
+            
+            let yIncome = 0, yExp = 0, yInv = 0, yRest = 0;
+            // Need to track cumulative debt for year overview too
+            let currentCumulativeDebt = 0;
+            appData.months.forEach((m, i) => {
+                const sum = (arr) => arr ? arr.reduce((acc, item) => acc + (parseFloat(item.cost)||0), 0) : 0;
+                
+                const fixed = sum(m.fixed);
+                const variable = sum(m.variable);
+                const invest = sum(m.invest);
+                const fuelReal = sum(m.fuelEntries);
+                const fuelBudget = m.fuel || 0;
+                const fuelEff = Math.max(fuelReal, fuelBudget);
+
+                const exp = fixed + variable + fuelEff;
+                const salary = m.salary || 0;
+                
+                // Calculate rest with carryover logic
+                // Rest = Salary - Exp - Invest + PreviousDebt
+                const rest = salary - exp - invest + currentCumulativeDebt;
+
+                // Update cumulative debt for next month
+                if (rest < 0) {
+                    currentCumulativeDebt = rest;
+                } else {
+                    currentCumulativeDebt = 0;
+                }
+
+                yIncome += salary;
+                yExp += (exp + invest); 
+                yInv += invest;
+                yRest += rest;
+                // This is a bit tricky in summation, but let's just sum the effective results
+
+                const fmt = (n) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n);
+                const tr = document.createElement('tr');
+                tr.className = "bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition";
+                tr.innerHTML = `
+                    <th scope="row" class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">${fullMonthNames[i]}</th>
+                    <td class="px-6 py-4 text-green-600">${fmt(salary)}</td>
+                    <td class="px-6 py-4 text-red-500">${fmt(exp + invest)}</td>
+                    <td class="px-6 py-4 text-purple-500">${fmt(invest)}</td>
+                    <td class="px-6 py-4 font-bold text-right ${rest < 0 ? 'text-red-600' : 'text-blue-600'}">${fmt(rest)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Note: Year total rest is just the sum of monthly rests, which might be weird if debts are cleared.
+            // Usually Year Rest = Total Income - Total Exp. But with debt carryover it's complex.
+            // Let's keep simple summation for totals row.
+            const fmt = (n) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n);
+            document.getElementById('yearTotalIncome').innerText = fmt(yIncome);
+            document.getElementById('yearTotalExpenses').innerText = fmt(yExp);
+            document.getElementById('yearTotalInvest').innerText = fmt(yInv);
+            // Year rest total is tricky. Sum of rests? Or Total Income - Total Expenses?
+            // "True" cash flow: Income - Expenses.
+            document.getElementById('yearTotalRest').innerText = fmt(yIncome - yExp);
+            const ctx = document.getElementById('yearChart').getContext('2d');
+            if (yearChartInstance) yearChartInstance.destroy();
+            
+            // Re-calc array for chart
+            let chartDebt = 0;
+            const restData = appData.months.map(m => {
+                 const sum = (arr) => arr ? arr.reduce((acc, item) => acc + (parseFloat(item.cost)||0), 0) : 0;
+                 const fuelEff = Math.max(m.fuel||0, sum(m.fuelEntries));
+                 const out = sum(m.fixed) + sum(m.variable) + sum(m.invest) + fuelEff;
+                 
+                 const res = (m.salary||0) - out + chartDebt;
+                 if(res < 0) chartDebt = res; else chartDebt = 0;
+                 return res;
+            });
+            yearChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: monthNames,
+                    datasets: [{
+                        label: 'Restbetrag (inkl. Übertrag)',
+                        data: restData,
+                        backgroundColor: restData.map(v => v < 0 ? '#ef4444' : '#3b82f6'),
+                        borderRadius: 6,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { 
+                        y: { beginAtZero: true, grid: { color: document.documentElement.classList.contains('dark') ? '#374151' : '#e5e7eb' } },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            if(yearChartInstance) renderYearOverview();
+        }
+
+        function saveHTML() {
+            let htmlContent = document.documentElement.outerHTML;
+            const dataString = JSON.stringify(appData);
+            const regex = /let appData = \{[\s\S]*?\};/;
+            const newScript = `let appData = ${dataString};`;
+            htmlContent = htmlContent.replace(regex, newScript);
+
+            const blob = new Blob([htmlContent], {type: "text/html"});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `Finanzplaner_Pro_v20_${new Date().getFullYear()}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        function exportCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Monat;Typ;Name;Betrag\n";
+            appData.months.forEach((m, i) => {
+                const month = fullMonthNames[i];
+                csvContent += `${month};Einnahme;Gehalt;${(m.salary || 0).toString().replace('.', ',')}\n`;
+                csvContent += `${month};Planung;Tanken Budget;${(m.fuel || 0).toString().replace('.', ',')}\n`;
+                if(m.fuelEntries) m.fuelEntries.forEach(item => csvContent += `${month};Tanken;${item.name};${item.cost.toString().replace('.', ',')}\n`);
+                m.fixed.forEach(item => csvContent += `${month};Fixkosten;${item.name};${item.cost.toString().replace('.', ',')}\n`);
+                m.variable.forEach(item => csvContent += `${month};Variabel;${item.name};${item.cost.toString().replace('.', ',')}\n`);
+                m.invest.forEach(item => csvContent += `${month};Invest;${item.name};${item.cost.toString().replace('.', ',')}\n`);
+            });
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "Finanzdaten_Export.csv");
+            document.body.appendChild(link);
+            link.click();
+        }
+
+        function exportPDF() {
+            const element = document.getElementById('pdfContent');
+            if(currentMonth === -1) {
+                alert("Bitte wähle einen Monat oder die Jahresübersicht zum Drucken aus.");
+                return;
+            }
+            const opt = {
+                margin:       [5, 5],
+                filename:     `Finanzen_${currentMonth === 12 ? 'Jahr' : fullMonthNames[currentMonth]}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            document.body.classList.add('printing-pdf');
+            html2pdf().set(opt).from(element).save().then(() => {
+                document.body.classList.remove('printing-pdf');
+            });
+        }
+    </script>
+</body>
+</html>
